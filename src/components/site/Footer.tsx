@@ -74,6 +74,19 @@ export function Footer({ settings, hours }: { settings: Settings; hours: Opening
 
       <div className="mx-auto mt-12 flex max-w-7xl flex-col items-start gap-4 border-t border-white/10 px-4 pt-6 text-xs text-crema/60 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <span>© {new Date().getFullYear()} {SITE.name} · {fullAddress}</span>
+        <a
+          href="https://formaweb.shop"
+          target="_blank"
+          rel="noopener"
+          className="inline-flex items-center gap-2 py-2 transition hover:text-crema"
+        >
+          Created by
+          <svg viewBox="0 0 64 64" className="h-5 w-5" aria-hidden="true">
+            <rect width="64" height="64" rx="18" fill="#062019" />
+            <path d="M13 47 32 15l19 32H40l-8-14-8 14Z" fill="#cdf564" />
+          </svg>
+          <span className="font-semibold">FormaWeb</span>
+        </a>
         <Link
           href="/admin"
           rel="nofollow"
