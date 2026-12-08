@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
-import { Bell, BellOff, Bike, Clock, ExternalLink, MapPin, Pause, Phone, Play, Printer, Store, X } from "lucide-react";
-import { acceptOrder, markPaid, rejectOrder, setOrderStatus, setOrdersPaused, updateEta } from "@/app/admin/actions";
+import { Bell, BellOff, Bike, Clock, ExternalLink, MapPin, Pause, Phone, Play, Printer, Smartphone, Store, X } from "lucide-react";
+import { acceptOrder, markPaid, refundOrder, rejectOrder, setOrderStatus, setOrdersPaused, updateEta } from "@/app/admin/actions";
 import { NEXT_STATUS, PAYMENT_LABELS, statusLabel } from "@/lib/order-status";
 import { normalizeOrder } from "@/lib/orders-client";
 import { formatEuro } from "@/lib/pricing";
@@ -11,6 +11,7 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
 import { formatDateTime, formatTime } from "@/lib/time";
 import type { OrderStatus, OrderWithItems } from "@/lib/types";
 import { useAlarm } from "./useAlarm";
+import { usePush } from "./usePush";
 
 /** orario corrente (usato solo nei gestori di eventi e nel pannello aperto) */
 const nowMs = () => Date.now();
@@ -22,7 +23,7 @@ const COLUMNS: { key: string; title: string; statuses: OrderStatus[] }[] = [
   { key: "done", title: "Completati oggi", statuses: ["completato", "rifiutato", "annullato"] },
 ];
 
-export function OrdersBoard({ initialOrders, initialPaused }: { initialOrders: OrderWithItems[]; initialPaused: boolean }) {
+export function OrdersBoard({ initialOrders, initialPaused, canRefund }: { initialOrders: OrderWithItems[]; initialPaused: boolean; canRefund: boolean }) {
   const [orders, setOrders] = useState(initialOrders);
   const [paused, setPaused] = useState(initialPaused);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export function OrdersBoard({ initialOrders, initialPaused }: { initialOrders: O
 
   const newCount = orders.filter((o) => o.status === "nuovo").length;
   const alarm = useAlarm(newCount > 0);
+  const push = usePush();
 
   const upsert = useCallback((o: OrderWithItems) => {
     setOrders((prev) => {
@@ -59,9 +61,6 @@ export function OrdersBoard({ initialOrders, initialPaused }: { initialOrders: O
         const o = await fetchOne(row.id);
         if (o?.status === "nuovo") {
           setFlash(`Nuovo ordine n° ${o.number} — ${o.customer_name}`);
-          if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-            new Notification(`Nuovo ordine n° ${o.number}`, { body: `${o.type === "delivery" ? "Consegna" : "Asporto"} · ${formatEuro(o.total)}` });
-          }
         }
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "settings" }, (payload) => {
@@ -86,11 +85,6 @@ export function OrdersBoard({ initialOrders, initialPaused }: { initialOrders: O
     const t = setTimeout(() => setFlash(null), 6000);
     return () => clearTimeout(t);
   }, [flash]);
-
-  const enableSound = async () => {
-    await alarm.enable();
-    if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
-  };
 
   const togglePause = () => {
     const next = !paused;
@@ -124,11 +118,19 @@ export function OrdersBoard({ initialOrders, initialPaused }: { initialOrders: O
         </span>
         <button
           type="button"
-          onClick={alarm.enabled ? undefined : enableSound}
+          onClick={alarm.enabled ? undefined : alarm.enable}
           className={`flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ${alarm.enabled ? "bg-basilico/15 text-basilico" : "animate-pulse bg-oro text-lava"}`}
         >
           {alarm.enabled ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
           {alarm.enabled ? "Suono attivo" : "Attiva suono"}
+        </button>
+        <button
+          type="button"
+          onClick={push.enabled ? undefined : push.enable}
+          className={`flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ${push.enabled ? "bg-basilico/15 text-basilico" : "bg-oro text-lava"}`}
+        >
+          <Smartphone className="h-4 w-4" />
+          {push.enabled ? "Notifiche attive" : "Attiva notifiche"}
         </button>
         <button
           type="button"
@@ -166,7 +168,7 @@ export function OrdersBoard({ initialOrders, initialPaused }: { initialOrders: O
         ))}
       </div>
 
-      {selected && <OrderDetail order={selected} onClose={() => setSelectedId(null)} onChange={upsert} />}
+      {selected && <OrderDetail key={selected.id} order={selected} canRefund={canRefund} onClose={() => setSelectedId(null)} onChange={upsert} />}
     </div>
   );
 }
@@ -207,7 +209,7 @@ function OrderCard({ order: o, onClick }: { order: OrderWithItems; onClick: () =
   );
 }
 
-function OrderDetail({ order: o, onClose, onChange }: { order: OrderWithItems; onClose: () => void; onChange: (o: OrderWithItems) => void }) {
+function OrderDetail({ order: o, canRefund, onClose, onChange }: { order: OrderWithItems; canRefund: boolean; onClose: () => void; onChange: (o: OrderWithItems) => void }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
@@ -235,6 +237,15 @@ function OrderDetail({ order: o, onClose, onChange }: { order: OrderWithItems; o
     const current = new Date(o.estimated_ready_at ?? o.scheduled_for).getTime();
     const next = new Date(current + minutes * 60_000).toISOString();
     act(() => updateEta(o.id, next), { estimated_ready_at: next });
+  };
+
+  const refund = () => {
+    if (!confirm(`Rimborsare ${formatEuro(o.total)} a ${o.customer_name}? L'operazione non si può annullare.`)) return;
+    act(async () => {
+      const r = await refundOrder(o.id);
+      if (r.ok) onChange({ ...o, payment_status: "refunded" });
+      return r;
+    });
   };
 
   const next = NEXT_STATUS[o.status]?.(o.type);
@@ -304,7 +315,7 @@ function OrderDetail({ order: o, onClose, onChange }: { order: OrderWithItems; o
                 ))}
               </div>
               <input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} className="mt-2 h-11 w-full rounded-xl bg-crema px-3 ring-1 ring-lava/15" />
-              {o.payment_status === "paid" && <p className="mt-2 text-sm text-pietra">L&apos;ordine è pagato online: il rimborso partirà automaticamente.</p>}
+              {o.payment_status === "paid" && <p className="mt-2 text-sm text-pietra">L&apos;ordine è pagato online: il rimborso NON parte da solo. Usa il tasto «Rimborsa» nel riquadro Pagamento.</p>}
               <div className="mt-3 flex gap-2">
                 <button type="button" onClick={() => setRejecting(false)} className="h-11 flex-1 rounded-xl ring-1 ring-lava/15">Indietro</button>
                 <button
@@ -416,6 +427,11 @@ function OrderDetail({ order: o, onClose, onChange }: { order: OrderWithItems; o
             {o.payment_status === "unpaid" && o.status === "completato" && (
               <button type="button" onClick={() => act(() => markPaid(o.id), { payment_status: "paid" })} className="mt-2 h-10 rounded-xl px-3 text-sm font-medium ring-1 ring-lava/15">
                 Segna come incassato
+              </button>
+            )}
+            {canRefund && o.payment_method === "online" && o.payment_status === "paid" && (
+              <button type="button" disabled={pending} onClick={refund} className="mt-2 h-11 w-full rounded-xl text-sm font-semibold text-brace ring-1 ring-brace/30 disabled:opacity-50">
+                {pending ? "Attendere…" : `Rimborsa ${formatEuro(o.total)}`}
               </button>
             )}
           </div>

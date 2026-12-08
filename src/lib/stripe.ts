@@ -35,6 +35,21 @@ export async function createCheckoutSession(order: { id: string; number: number;
   return json.url;
 }
 
+/** Rimborso totale di un pagamento. Stripe rifiuta un secondo rimborso, quindi un doppio click non rimborsa due volte. */
+export async function refundPayment(paymentIntentId: string): Promise<void> {
+  const key = secretKey();
+  if (!key) throw new Error("Stripe non configurato");
+  const res = await fetch("https://api.stripe.com/v1/refunds", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ payment_intent: paymentIntentId }),
+  });
+  const json = (await res.json()) as { status?: string; error?: { code?: string; message?: string } };
+  // già rimborsato (es. dal dashboard Stripe): va solo aggiornato l'ordine
+  if (json.error?.code === "charge_already_refunded") return;
+  if (!res.ok || json.status === "failed" || json.status === "canceled") throw new Error(json.error?.message ?? "Rimborso non riuscito");
+}
+
 /** Verifica la firma del webhook (header Stripe-Signature) con tolleranza di 5 minuti */
 export function verifyWebhook(payload: string, header: string | null): boolean {
   const secret = cleanEnv(process.env.STRIPE_WEBHOOK_SECRET);

@@ -155,7 +155,7 @@ export function OrderTracker({ initial, justPlaced }: { initial: PublicOrder; ju
             ? `Consegna a: ${order.address.street} ${order.address.number}, ${order.address.city}`
             : `Ritiro: ${fullAddress}`}
           <br />
-          Pagamento: {PAYMENT_LABELS[order.payment_method]} {order.payment_status === "paid" ? "· pagato" : "· alla consegna/al ritiro"}
+          Pagamento: {PAYMENT_LABELS[order.payment_method]} {order.payment_status === "paid" ? "· pagato" : order.payment_status === "refunded" ? "· rimborsato" : "· alla consegna/al ritiro"}
         </p>
         <ul className="mt-4 divide-y divide-lava/5 text-sm">
           {order.items.map((i, idx) => (

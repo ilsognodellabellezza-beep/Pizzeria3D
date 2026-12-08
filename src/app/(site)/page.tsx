@@ -7,7 +7,7 @@ import { LocationMap } from "@/components/site/LocationMap";
 import { OpenBadge } from "@/components/site/OpenBadge";
 import { EpicLogo } from "@/components/site/Logo";
 import { PromoSection } from "@/components/site/PromoSection";
-import { QrCodes } from "@/components/site/QrCodes";
+import { OrderQr } from "@/components/site/OrderQr";
 import { getActivePromotions, getMenu, getPublicInfo } from "@/lib/data";
 import { jsonLdScript, restaurantJsonLd } from "@/lib/jsonld";
 import { formatEuro } from "@/lib/pricing";
@@ -132,7 +132,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <QrCodes settings={settings} />
+      <OrderQr />
 
       {/* DOVE SIAMO */}
       <section className="bg-farina py-20" aria-labelledby="dove">

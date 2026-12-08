@@ -8,6 +8,7 @@ import { buildSlotPlan, isValidSlot, type SlotPlan } from "./schedule";
 import { getServiceSupabase } from "./supabase/server";
 import { findZone } from "./zones";
 import { sendOrderConfirmation } from "./email";
+import { pushNewOrder } from "./push";
 import { normalizeOrder } from "./orders-client";
 
 export { normalizeOrder };
@@ -306,7 +307,7 @@ export async function createOrder(input: OrderInput, authUserId: string | null) 
   }
 
   const full = await getOrderWithItems(order.id);
-  if (full) await sendOrderConfirmation(full);
+  if (full) await Promise.all([sendOrderConfirmation(full), pushNewOrder(full)]);
 
   return { id: order.id as string, number: order.number as number, total: quote.total, checkoutUrl: null as string | null };
 }

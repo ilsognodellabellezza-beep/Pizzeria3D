@@ -67,8 +67,8 @@ function GeneralSettings({ settings, pending, onSave }: { settings: Settings; pe
     </label>
   );
   const save = () => {
-    const { prep_time_pickup, prep_time_delivery, slot_minutes, slot_capacity, days_ahead, pause_message, pay_online, pay_cash, pay_pos, pickup_enabled, delivery_enabled, phone, phone_landline, whatsapp, email, announcement, reservations_url, app_install_url } = s;
-    onSave({ prep_time_pickup, prep_time_delivery, slot_minutes, slot_capacity, days_ahead, pause_message, pay_online, pay_cash, pay_pos, pickup_enabled, delivery_enabled, phone, phone_landline, whatsapp, email, announcement, reservations_url, app_install_url });
+    const { prep_time_pickup, prep_time_delivery, slot_minutes, slot_capacity, days_ahead, pause_message, pay_online, pay_cash, pay_pos, pickup_enabled, delivery_enabled, phone, phone_landline, whatsapp, email, announcement } = s;
+    onSave({ prep_time_pickup, prep_time_delivery, slot_minutes, slot_capacity, days_ahead, pause_message, pay_online, pay_cash, pay_pos, pickup_enabled, delivery_enabled, phone, phone_landline, whatsapp, email, announcement });
   };
   return (
     <>
@@ -102,8 +102,6 @@ function GeneralSettings({ settings, pending, onSave }: { settings: Settings; pe
           {text("phone_landline", "Telefono fisso")}
           {text("whatsapp", "WhatsApp (solo numeri, con prefisso 39)")}
           {text("email", "Email")}
-          {text("reservations_url", "Link prenotazioni (per il QR code)", "https://… (vuoto = si chiama il locale)")}
-          {text("app_install_url", "Link installazione app (per il QR code)", "vuoto = pagina «Installa l'app» del sito")}
         </div>
       </Card>
       <PrimaryButton disabled={pending} onClick={save} className="w-full sm:w-auto">Salva impostazioni</PrimaryButton>

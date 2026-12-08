@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sendOrderConfirmation } from "@/lib/email";
 import { getOrderWithItems, releaseDiscount } from "@/lib/orders";
+import { pushNewOrder } from "@/lib/push";
 import { getServiceSupabase } from "@/lib/supabase/server";
 import { verifyWebhook } from "@/lib/stripe";
 
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
       .select("id");
     if (data?.length) {
       const order = await getOrderWithItems(orderId);
-      if (order) await sendOrderConfirmation(order);
+      if (order) await Promise.all([sendOrderConfirmation(order), pushNewOrder(order)]);
     }
   } else if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
     const { data } = await sb

@@ -39,6 +39,7 @@ export async function loadOrders(sb: SupabaseClient, range: ReportRange) {
     .gte("created_at", start)
     .lt("created_at", end)
     .not("status", "in", "(in_attesa_pagamento,rifiutato,annullato)")
+    .neq("payment_status", "refunded")
     .order("created_at");
   if (error) throw error;
   return ((data ?? []) as OrderRow[]).map((o) => ({ ...o, total: Number(o.total), subtotal: Number(o.subtotal), delivery_fee: Number(o.delivery_fee), discount: Number(o.discount) }));

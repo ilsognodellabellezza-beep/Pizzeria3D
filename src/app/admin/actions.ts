@@ -6,6 +6,7 @@ import { requireStaffAction } from "@/lib/auth";
 import { sendStatusUpdate } from "@/lib/email";
 import { getOrderWithItems, releaseDiscount } from "@/lib/orders";
 import { NEXT_STATUS } from "@/lib/order-status";
+import { refundPayment } from "@/lib/stripe";
 import { getServiceSupabase } from "@/lib/supabase/server";
 import { addDays, romeToDate } from "@/lib/time";
 import type { OrderStatus } from "@/lib/types";
@@ -95,6 +96,33 @@ export async function markPaid(id: string): Promise<Result> {
   return run(async () => {
     const { sb } = await requireStaffAction();
     check(await sb.from("orders").update({ payment_status: "paid" }).eq("id", id));
+  });
+}
+
+export async function refundOrder(id: string): Promise<Result> {
+  return run(async () => {
+    await requireStaffAction(true);
+    const order = await getOrderWithItems(id);
+    if (!order) throw new Error("Ordine non trovato");
+    if (order.payment_method !== "online" || order.payment_status !== "paid" || !order.stripe_payment_id) {
+      throw new Error("Questo ordine non ha un pagamento online da rimborsare");
+    }
+    await refundPayment(order.stripe_payment_id);
+    check(await getServiceSupabase().from("orders").update({ payment_status: "refunded" }).eq("id", id));
+  });
+}
+
+const subscriptionSchema = z.object({
+  endpoint: z.string().url().startsWith("https://").max(1000),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+});
+
+/** Registra questo dispositivo per le notifiche dei nuovi ordini */
+export async function savePushSubscription(input: unknown): Promise<Result> {
+  return run(async () => {
+    const { user } = await requireStaffAction();
+    const d = subscriptionSchema.parse(input);
+    check(await getServiceSupabase().from("push_subscriptions").upsert({ endpoint: d.endpoint, user_id: user.id, p256dh: d.keys.p256dh, auth: d.keys.auth }));
   });
 }
 
@@ -296,15 +324,13 @@ const settingsSchema = z.object({
   whatsapp: z.string().max(20).nullable(),
   email: z.string().max(120).nullable(),
   announcement: z.string().max(200).nullable(),
-  reservations_url: z.string().trim().max(300).nullable(),
-  app_install_url: z.string().trim().max(300).nullable(),
 });
 
 export async function saveSettings(input: z.infer<typeof settingsSchema>): Promise<Result> {
   return run(async () => {
     const { sb } = await requireStaffAction(true);
     const d = settingsSchema.parse(input);
-    check(await sb.from("settings").update({ ...d, announcement: d.announcement || null, reservations_url: d.reservations_url || null, app_install_url: d.app_install_url || null, updated_at: new Date().toISOString() }).eq("id", 1));
+    check(await sb.from("settings").update({ ...d, announcement: d.announcement || null, updated_at: new Date().toISOString() }).eq("id", 1));
     refreshPublic();
   });
 }

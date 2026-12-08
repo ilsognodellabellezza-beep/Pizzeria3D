@@ -68,7 +68,7 @@ export default async function PrintPage({ params }: PageProps<"/admin/stampa/[id
         {o.discount > 0 && <p className="flex justify-between"><span>Sconto</span><span>-{formatEuro(o.discount)}</span></p>}
         <p className="flex justify-between text-[15px] font-bold"><span>TOTALE</span><span>{formatEuro(o.total)}</span></p>
         <p className="mt-1 font-bold">
-          {PAYMENT_LABELS[o.payment_method].toUpperCase()} · {o.payment_status === "paid" ? "PAGATO" : "DA INCASSARE"}
+          {PAYMENT_LABELS[o.payment_method].toUpperCase()} · {o.payment_status === "paid" ? "PAGATO" : o.payment_status === "refunded" ? "RIMBORSATO" : "DA INCASSARE"}
         </p>
         {o.change_for && <p className="font-bold">RESTO DA {formatEuro(o.change_for)}</p>}
         <p className="mt-2 text-center text-[10px]">Ricevuto {formatDateTime(o.created_at)}</p>
