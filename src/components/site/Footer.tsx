@@ -73,7 +73,7 @@ export function Footer({ settings, hours }: { settings: Settings; hours: Opening
       </div>
 
       <div className="mx-auto mt-12 flex max-w-7xl flex-col items-start gap-4 border-t border-white/10 px-4 pt-6 text-xs text-crema/60 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <span>© {new Date().getFullYear()} {SITE.name} · {fullAddress}</span>
+        <span>© {new Date().getFullYear()} {SITE.name} · {fullAddress} · P.IVA {SITE.vatNumber}</span>
         <a
           href="https://formaweb.shop"
           target="_blank"
